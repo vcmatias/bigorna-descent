@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -44,7 +44,14 @@ namespace Bigorna.Dados
         static float _situacaoAte;
         static bool _verificado;
         static readonly HashSet<string> _mapasVistos = new HashSet<string>();
-        static string Carimbo => "formato " + Formato + "; jogo " + Application.version + "; lingua " + LinguaDoJogo();
+        static string Carimbo => "formato " + Formato + "; jogo " + Application.version + "; lingua " + LinguaDoJogo() + "; caixas " + CaixasMarcadas();
+        /// <summary>v384: as caixas marcadas na Coleção entram no carimbo: marcar ou desmarcar o Ato II refaz os dados do editor
+        /// (antes o arquivo só mudava com outra versão do jogo ou outra língua, e o Ato II marcado depois ficava de fora).</summary>
+        static string CaixasMarcadas()
+        {
+            try { var l = (UserCollectionManager.GetProducts(true) ?? new List<ProductModel>()).Where(x => x != null).Select(x => x.Id).OrderBy(x => x, StringComparer.Ordinal).ToList(); return l.Count > 0 ? string.Join(",", l) : "?"; }
+            catch { return "?"; }
+        }
         public static string PastaBundles => Path.Combine(Application.streamingAssetsPath, "bundles");
 
         /// <summary>A lingua em que o jogo esta (codigo do I2: en, pt, es…); os textos do editor saem nela, com o ingles de reserva.</summary>

@@ -216,6 +216,7 @@ function resumoGatilho(g) {
     case 'text': return R('text: ', 'texto: ') + (g.text || '').slice(0, 40);
     case 'counter': { const cont = g.contador || R('(no counter yet)', '(nenhum contador ainda)');
       if (g.acao === 'use') { const d = listaDoGatilho(g, 'conta').length; return R('when ', 'quando ') + cont + R(' reaches ', ' chega a ') + Math.max(1, +g.n || 1) + (g.desde === 'uso' ? R(' (from when it runs)', ' (desde quando roda)') : '') + ' · ' + dentro(d); }
+      if (g.acao === 'rand') { const [a, b] = faixaDoSorteio(g); return R('draws ', 'sorteia ') + a + R(' to ', ' a ') + b + ' · ' + cont; }
       return (g.acao === 'sub' ? '− ' : g.acao === 'set' ? '= ' : '+ ') + (g.n ?? 1) + ' ' + cont; }
     case 'skill_test': return (g.secret ? R('secret test, ', 'teste secreto, ') : R('open test, ', 'teste aberto, ')) + (g.successes || 2) + R(' success(es)', ' sucesso(s)'); // outcome counts are added by renderGatilhos
     case 'spawn': return g.fonte === 'pool' ? (g.cells || []).length + R(' balanced space(s) from the pool', ' espaço(s) equilibrado(s) da reserva') : (g.inimigos || []).length ? nomeIni(g.inimigos[0].enemy) + ((g.inimigos || []).length > 1 ? ' +' + (g.inimigos.length - 1) : '') : R('no monster yet', 'nenhum monstro ainda');
@@ -497,8 +498,8 @@ function renderRequisitos(el, s, oi, g) {
     if (r.tipo === 'item') campos = ITENS_B().length || r.item ? `<select data-k="item"><option value="">— pick —</option>${opcoesItens(r.item)}</select>` : `<p class="ajuda">The workshop has no items yet. <button class="sm" data-oficina="itens">Open the Workshop</button></p>`;
     else if (r.tipo === 'mission') { const ms = missoesInternas(); campos = ms.length ? `<select data-k="uid">${ms.map(x => `<option value="${x.uid}" ${r.uid === x.uid ? 'selected' : ''}>${esc(x.nome)}${ondeMissao(x)}</option>`).join('')}</select>` : '<span class="ajuda">no “Add an objective” trigger exists yet</span>'; if (ms.length && r.uid === undefined) r.uid = ms[0].uid; }
     else if (r.tipo === 'room_open' || r.tipo === 'enemies_defeated') campos = `<select data-k="sala">${projeto.salas.map((x, i) => `<option value="${i}" ${r.sala === i ? 'selected' : ''}>${i + 1} · ${esc(x.nome)}</option>`).join('')}</select>`;
-    else if (r.tipo === 'counter') campos = `${seletorContador(r.contador, 'width:140px')} <select data-k="op" data-rerender="1"><option value="">${esc(tr('reaches'))}</option><option value="gt" ${r.op === 'gt' ? 'selected' : ''}>${esc(tr('is more than'))}</option></select> `
-      + (r.op === 'gt' ? `<select data-k="outro"><option value="">${esc(tr('— pick —'))}</option>${[...new Set([...contadoresDoMapa().filter(x => x !== r.contador), ...(r.outro ? [r.outro] : [])])].map(v => `<option value="${esc(v)}" ${r.outro === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>` : `<input data-k="meta" type="number" min="1" value="${r.meta || 3}" style="width:64px">`) + listaContadores();
+    else if (r.tipo === 'counter') campos = `${seletorContador(r.contador, 'width:140px')} <select data-k="op" data-rerender="1"><option value="">${esc(tr('reaches'))}</option><option value="eq" ${r.op === 'eq' ? 'selected' : ''}>${esc(tr('is exactly'))}</option><option value="gt" ${r.op === 'gt' ? 'selected' : ''}>${esc(tr('is more than'))}</option></select> `
+      + (r.op === 'gt' ? `<select data-k="outro"><option value="">${esc(tr('— pick —'))}</option>${[...new Set([...contadoresDoMapa().filter(x => x !== r.contador), ...(r.outro ? [r.outro] : [])])].map(v => `<option value="${esc(v)}" ${r.outro === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>` : r.op === 'eq' ? `<input data-k="meta" type="number" min="0" value="${Math.max(0, +(r.meta ?? 1) || 0)}" style="width:64px">` : `<input data-k="meta" type="number" min="1" value="${r.meta || 3}" style="width:64px">`) + listaContadores();
     else if (r.tipo === 'choice') campos = campanha ? htmlCondicao(r.nome ? r : null, 'rq_' + (g.uid || 'g') + '_' + ri, 'Only if', true) + `<p class="ajuda">${esc(tr('Played on its own, out of the campaign, the map counts every variable as at the start of the campaign.'))}</p>` : `<span class="ajuda">Only in a campaign: start one (top bar) and remember answers in its scenes.</span>`;
     else if (r.tipo === 'gold') campos = `at least <input data-k="amount" type="number" min="1" value="${r.amount || 30}" style="width:70px"> gold`;
     else if (r.tipo === 'object_used') campos = `<b>${projeto.salas[r.sala]?.objetos[r.objeto] ? esc(rotulo(projeto.salas[r.sala].objetos[r.objeto])) : 'none yet'}</b> <button class="sm" data-clique>Click the object</button>`;
@@ -676,7 +677,7 @@ function usosDoContador(nome) {
   donos.forEach(({ o, chave, si }) => {
     todosGatilhos(o).forEach(g => {
       if (g.tipo === 'counter' && g.contador === nome && g.acao === 'use') r.push({ si, chave, o, requer: true, q: { meta: Math.max(1, +g.n || 1) }, texto: 'at ' + Math.max(1, +g.n || 1) + ': its triggers' });
-      else if (g.tipo === 'counter' && g.contador === nome) r.push({ si, chave, o, muda: true, g, texto: (g.acao === 'sub' ? '− ' : g.acao === 'set' ? '= ' : '+ ') + (g.n ?? 1) });
+      else if (g.tipo === 'counter' && g.contador === nome) r.push({ si, chave, o, muda: true, g, texto: g.acao === 'rand' ? 'draw ' + faixaDoSorteio(g).join('–') : (g.acao === 'sub' ? '− ' : g.acao === 'set' ? '= ' : '+ ') + (g.n ?? 1) });
       if (g.tipo === 'mission' && g.como === 'counter' && g.contador === nome) r.push({ si, chave, o, espera: true, g, texto: 'objective at ' + (g.meta || 3) });
     });
     [o, ...todosGatilhos(o)].flatMap(x => x.requisitos || []).forEach(q => { if (q.tipo === 'counter' && q.op === 'gt' && (q.contador === nome || q.outro === nome)) r.push({ si, chave, o, compara: true, texto: 'requires ' + (q.contador || '?') + ' > ' + (q.outro || '?') }); else if (q.tipo === 'counter' && q.contador === nome) r.push({ si, chave, o, requer: true, q, texto: 'requires ' + (q.meta || 3) }); });
@@ -822,15 +823,23 @@ function ligarSeletorContador(el, alvo, depois) {
 }
 const listaContadores = () => `<datalist id="dl_contadores">${contadoresDoMapa().map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
 const varDoContador = nome => 'cont-' + slug(nome || 'counter');
+/* «Draw a number»: the range, from g.n (or a.n) to g.ate (or a.ate), the smaller first; without numbers, 1 to 3 */
+function faixaDoSorteio(g) { const a = Math.max(0, Number.isFinite(+g.n) && g.n !== '' && g.n != null ? +g.n : 1), b = Math.max(0, Number.isFinite(+g.ate) && g.ate !== '' && g.ate != null ? +g.ate : 3); return a <= b ? [a, b] : [b, a]; }
 function camposContador(g, uso) {
   const nome = `<label class="campo">Counter ${seletorContador(g.contador)}</label>`;
   if (uso === 'meta') return nome + `<label class="campo">Completed when it reaches <input data-k="meta" type="number" min="1" value="${g.meta || 3}" style="width:70px"></label><p class="ajuda">Give each object that counts (each key, each lever) an “Add / subtract / use a count” trigger with this counter. The mission ends by itself when the number is reached.</p>`;
-  const acao = `<label class="campo">Action <select data-k="acao"><option value="add" ${!g.acao || g.acao === 'add' ? 'selected' : ''}>Add</option><option value="sub" ${g.acao === 'sub' ? 'selected' : ''}>Take away</option><option value="set" ${g.acao === 'set' ? 'selected' : ''}>Set to</option><option value="use" ${g.acao === 'use' ? 'selected' : ''}>Use: when it reaches</option></select></label>`;
+  const acao = `<label class="campo">Action <select data-k="acao"><option value="add" ${!g.acao || g.acao === 'add' ? 'selected' : ''}>Add</option><option value="sub" ${g.acao === 'sub' ? 'selected' : ''}>Take away</option><option value="set" ${g.acao === 'set' ? 'selected' : ''}>Set to</option><option value="rand" ${g.acao === 'rand' ? 'selected' : ''}>Draw a number</option><option value="use" ${g.acao === 'use' ? 'selected' : ''}>Use: when it reaches</option></select></label>`;
   if (g.acao === 'use') { const n = Math.max(1, +g.n || 1);
     return nome + `<div class="duas">${acao}<label class="campo">Number <input data-k="n" type="number" min="1" value="${n}" style="width:70px"></label></div>
     <label class="campo">Watching from <select data-k="desde"><option value="inicio" ${g.desde !== 'uso' ? 'selected' : ''}>The start of the map</option><option value="uso" ${g.desde === 'uso' ? 'selected' : ''}>When this trigger runs</option></select></label>
     <p class="ajuda">${g.desde === 'uso' ? 'Armed when this trigger runs (the object used, the monster defeated…): the triggers below run once, as soon as the count is at ' + n + ' or more (at once, if it already is).' : 'From the start of the map: the triggers below run once, the moment the count reaches ' + n + '. The object does not need to be used.'}</p>
     <div class="resultado conta"><div class="sub">When the count reaches ${n} <button class="sm" data-res="conta">+ Add</button></div><div data-lres="conta"></div></div>`; }
+  if (g.acao === 'rand') { const [a, b] = faixaDoSorteio(g); g.n = a; g.ate = b;
+    return nome + `<div class="duas">${acao}<label class="campo">${esc(tr('From'))} <input data-k="n" type="number" min="0" value="${a}" style="width:60px"> ${esc(tr('to'))} <input data-k="ate" type="number" min="0" value="${b}" style="width:60px"></label></div>
+    <label class="campo">Message to the players (optional) <input data-k="texto" data-cont-tx value="${esc(g.texto || '')}" placeholder="${esc(tr('Empty: the draw stays secret'))}"></label>
+    <div class="barraTx"><span>Insert:</span>${Object.entries(VAGAS_CONTADOR).map(([k, x]) => `<button class="sm fichaTx" data-ins-cont="[${k}]" title="${esc(x)}">${k}</button>`).join('')}</div>
+    <div class="previaTx" data-prev-cont>${previaContador(g)}</div>
+    <p class="ajuda">${esc(tr('The app draws a whole number from the first to the second, each one with the same chance, and puts it in the counter. Without a message, the players do not know the number. Then use requirements “A counter reaches a number” with “is exactly” to decide what happens. Example: three figures of the villain, a draw from 1 to 3, and only the figure whose number came out is the real one.'))}</p>`; }
   return nome + `<div class="duas">${acao}
     <label class="campo">Amount <input data-k="n" type="number" min="0" value="${g.n ?? 1}" style="width:70px"></label></div>
     <label class="campo">Message to the players (optional) <input data-k="texto" data-cont-tx value="${esc(g.texto || '')}" placeholder="${esc(TEXTO_CONTADOR[g.acao || 'add'])}"></label>
@@ -858,7 +867,7 @@ function camposVarCampanha(g) {
   if (!num && !['set', 'use'].includes(g.acao)) g.acao = 'set'; if (num && !g.acao) g.acao = 'add';
   const nome = `<label class="campo">${esc(tr('Variable'))} <select data-k="nome"><option value="">${esc(tr('— pick —'))}</option>${vs.map(v => `<option value="${esc(v)}" ${g.nome === v ? 'selected' : ''}>${esc(v)}${ehNumero(v) ? '' : ' (' + esc(tr('yes or no')) + ')'}</option>`).join('')}</select></label>`;
   const op = (v, t) => `<option value="${v}" ${(g.acao || (num ? 'add' : 'set')) === v ? 'selected' : ''}>${esc(tr(t))}</option>`;
-  const acao = `<label class="campo">Action <select data-k="acao">${num ? op('add', 'Add') + op('sub', 'Take away') + op('set', 'Set to') + (outras.length || g.acao === 'addvar' ? op('addvar', 'Add another variable') : '') + op('use', 'Use: when it reaches') : op('set', 'Mark it as') + op('use', 'Use: when it is chosen')}</select></label>`;
+  const acao = `<label class="campo">Action <select data-k="acao">${num ? op('add', 'Add') + op('sub', 'Take away') + op('set', 'Set to') + (outras.length || g.acao === 'addvar' ? op('addvar', 'Add another variable') : '') + op('rand', 'Draw a number') + op('use', 'Use: when it reaches') : op('set', 'Mark it as') + op('use', 'Use: when it is chosen')}</select></label>`;
   if (g.acao === 'use') { const n = num ? Math.max(1, +g.n || 1) : 1; if (!num) g.n = 1;
     return nome + `<div class="duas">${acao}${num ? `<label class="campo">Number <input data-k="n" type="number" min="1" value="${n}" style="width:70px"></label>` : ''}</div>
     <label class="campo">Watching from <select data-k="desde"><option value="inicio" ${g.desde !== 'uso' ? 'selected' : ''}>The start of the map</option><option value="uso" ${g.desde === 'uso' ? 'selected' : ''}>When this trigger runs</option></select></label>
@@ -866,12 +875,14 @@ function camposVarCampanha(g) {
     <div class="resultado conta"><div class="sub">${esc(tr(num ? 'When “' + (g.nome || '?') + '” reaches ' + n : 'When “' + (g.nome || '?') + '” is chosen'))} <button class="sm" data-res="conta">+ Add</button></div><div data-lres="conta"></div></div>
     <p class="ajuda">${esc(tr('Played on its own, out of the campaign, the map counts every variable as at the start of the campaign.'))}</p>`; }
   const qto = !num ? `<label class="campo">${esc(tr('Mark it as'))} <select data-k="n"><option value="1" ${+(g.n ?? 1) ? 'selected' : ''}>${esc(tr('Chosen (yes)'))}</option><option value="0" ${+(g.n ?? 1) ? '' : 'selected'}>${esc(tr('Not chosen (no)'))}</option></select></label>`
+    : g.acao === 'rand' ? (([a, b]) => { g.n = a; g.ate = b; return `<label class="campo">${esc(tr('From'))} <input data-k="n" type="number" min="0" value="${a}" style="width:60px"> ${esc(tr('to'))} <input data-k="ate" type="number" min="0" value="${b}" style="width:60px"></label>`; })(faixaDoSorteio(g))
     : g.acao === 'addvar' ? `<label class="campo">${esc(tr('Variable'))} <select data-k="outra"><option value="">${esc(tr('— pick —'))}</option>${outras.map(v => `<option value="${esc(v)}" ${g.outra === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`
     : `<label class="campo">Amount <input data-k="n" type="number" min="0" value="${Math.max(0, +(g.n ?? 1) || 0)}" style="width:70px"></label>`;
   return nome + `<div class="duas">${acao}${qto}</div>
     <label class="campo">Message to the players (optional) <input data-k="texto" data-cont-tx value="${esc(g.texto || '')}" placeholder="${esc(tr('Empty: the players do not see the change'))}"></label>
     <div class="barraTx"><span>Insert:</span>${Object.entries(VAGAS_VAR).map(([k, x]) => `<button class="sm fichaTx" data-ins-cont="[${k}]" title="${esc(tr(x))}">${k}</button>`).join('')}</div>
     <div class="previaTx" data-prev-cont>${previaVarCampanha(g)}</div>
+    ${g.acao === 'rand' ? `<p class="ajuda">${esc(tr('The app draws a whole number from the first to the second, each one with the same chance, and puts it in the variable. Without a message, the players do not know the number. Later, cards, crossroads and maps can check it with “exactly”.'))}</p>` : ''}
     <p class="ajuda">${esc(tr(num ? 'Never below 0 nor above the maximum of the variable. It stays for the next maps; played on its own, out of the campaign, the map changes nothing.' : 'It stays for the next maps; played on its own, out of the campaign, the map changes nothing.'))}</p>`;
 }
 

@@ -123,9 +123,10 @@ function nomeLegivel(n) {
    one keeps it (the mod shows the model's name without the quest prefix) */
 const MONSTROS_SEM_TEXTO = new Set(['ENEMY_BERSERKER_0', 'ENEMY_Q12_NE_KRUL_1', 'ENEMY_Q12_NE_KRUL_2', 'ENEMY_Q12_SPECTER', 'ENEMY_Q13_XENITH', 'ENEMY_Q4_HERMIT', 'ENEMY_Q4_IGOR', 'ENEMY_Q8_E2_BOSS_UTHUK', 'ENEMY_S2_GOLEM', 'ENEMY_S2_NECROMANCER', 'ENEMY_WOLF_S2']);
 const monstroDeEscolha = z => !!z && !MONSTROS_SEM_TEXTO.has(z._id);
-/* v293: the original monsters, those some box of the game brings (catalogo.caixas, written by the mod from format 6 on): the
-   game keeps other monster models that no box uses, and their names come out wrong on the board (ENEMY_VIPER_1). The
-   generators and the starter selection draw only from these; without the list (older data), from all, as before */
+/* v293: the original monsters, those some box of the game brings (catalogo.caixas, written by the mod from format 6 on). The
+   generators and the starter selection draw only from these; without the list (older data), from all, as before.
+   (v384: ENEMY_VIPER_1, the Legionnaire, and ENEMY_REANIMATE_1 are monsters of the Act II box, and not models without a box,
+   as the v292 note said) */
 // (v295: only the boxes checked in the game's Collection ("marcada"): a monster of a box left out is "not owned" in the
 //  game, and the board shows its id in place of the name; data without "marcada" count every box)
 const MONSTROS_DAS_CAIXAS = (() => { const c = (window.CATALOGO || {}).caixas; if (!Array.isArray(c) || !c.length) return null;

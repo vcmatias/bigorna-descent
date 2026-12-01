@@ -130,7 +130,7 @@ namespace Bigorna.Campanha
                         case "setVar": Campanha.Estado?.PorVar((string)a["var"], (int?)a["value"] ?? 1); break;
                         case "addVar": Campanha.Estado?.Mudar((string)a["var"], "add", (int?)a["value"] ?? 1, null); break;
                         // v377: as variaveis com numero (somar, tirar, definir, somar outra)
-                        case "changeVar": Campanha.Estado?.Mudar((string)a["var"], (string)a["op"] ?? "add", (int?)a["value"] ?? 1, (string)a["other"]); break;
+                        case "changeVar": Campanha.Estado?.Mudar((string)a["var"], (string)a["op"] ?? "add", (int?)a["value"] ?? 1, (string)a["other"], (int?)a["to"] ?? 0); break;
                         default: Log.Info("  ação de campanha desconhecida: " + que); break;
                     }
                 }

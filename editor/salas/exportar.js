@@ -285,8 +285,8 @@ function montarDmapDe(p) {
             } else { extras.push({ id: 'campaign-at-' + g.uid, name: nome, once: false, event: { id: 'varChanged', params: { var: v } }, conditions: [livre, ...chegou], actions: faz });
               extras.push({ id: 'campaign-at-' + g.uid + '-start', name: nome + ' (start)', once: true, event: { id: 'mapStart', params: {} }, conditions: [livre, ...chegou], actions: faz }); }
             break; }
-          const op = num ? (['add', 'sub', 'set', 'addvar'].includes(g.acao) ? g.acao : 'add') : 'set';
-          acoes.push({ id: 'changeCampaignVar', params: { var: varEscolha(g.nome), op, value: num ? Math.max(0, +(g.n ?? 1) || 0) : (+(g.n ?? 1) ? 1 : 0), ...(op === 'addvar' && g.outra ? { other: varEscolha(g.outra) } : {}) } });
+          const op = num ? (['add', 'sub', 'set', 'addvar', 'rand'].includes(g.acao) ? g.acao : 'add') : 'set';
+          acoes.push({ id: 'changeCampaignVar', params: { var: varEscolha(g.nome), op, value: op === 'rand' ? faixaDoSorteio(g)[0] : num ? Math.max(0, +(g.n ?? 1) || 0) : (+(g.n ?? 1) ? 1 : 0), ...(op === 'rand' ? { to: faixaDoSorteio(g)[1] } : {}), ...(op === 'addvar' && g.outra ? { other: varEscolha(g.outra) } : {}) } });
           if (g.texto) acoes.push({ id: 'showMessage', params: { text: textoVarParaJogo(g) } }); break; }
         case 'text': if (g.text) acoes.push({ id: 'showMessage', params: { text: g.text } }); break;
         case 'counter': { const v = varDoContador(g.contador);
@@ -300,6 +300,7 @@ function montarDmapDe(p) {
               extras.push({ id: 'count-at-' + g.uid + '-armed', name: nome + ' (armed)', once: false, event: { id: 'varChanged', params: { var: arma } }, conditions: guarda, actions: faz });
             } else extras.push({ id: 'count-at-' + g.uid, name: nome, once: true, event: { id: 'varChanged', params: { var: v } }, conditions: chegou, actions: dentro });
             break; }
+          if (g.acao === 'rand') { const [a, b] = faixaDoSorteio(g), l = maxDoContador(g.contador).max; acoes.push({ id: 'randomVariable', params: { var: v, min: l ? Math.min(a, l) : a, max: l ? Math.min(b, l) : b } }); if (g.texto) acoes.push({ id: 'showMessage', params: { text: textoContadorParaJogo(g) } }); break; }
           acoes.push({ id: g.acao === 'sub' ? 'subVariable' : g.acao === 'set' ? 'setVariable' : 'addVariable', params: { var: v, value: g.n ?? 1, ...maxDoContador(g.contador) } }); if (g.texto) acoes.push({ id: 'showMessage', params: { text: textoContadorParaJogo(g) } }); break; }
         case 'skill_test': {
           // which test of this object is running (an object may have more than one): the outcome triggers check it
@@ -407,7 +408,7 @@ function montarDmapDe(p) {
       case 'object_used': { const alvo = p.salas[r.sala]?.objetos[r.objeto]; return alvo ? { id: 'varEquals', params: { var: 'used-' + indiceDe.get(alvo), value: 1 } } : null; }
       case 'choice': return !r.nome ? null : r.op ? { id: 'campaignCond', params: { cond: { ...condExportada(r), starts: iniciosDasVariaveis() } } } : { id: 'campaignVar', params: { var: varEscolha(r.nome), value: r.sim === false ? 0 : 1 } };
       case 'gold': return { id: 'goldAtLeast', params: { amount: r.amount || 1 } };
-      case 'counter': return !r.contador ? null : r.op === 'gt' ? (r.outro ? { id: 'varAboveVar', params: { var: varDoContador(r.contador), other: varDoContador(r.outro) } } : null) : { id: 'varAbove', params: { var: varDoContador(r.contador), value: (r.meta || 3) - 1 } };
+      case 'counter': return !r.contador ? null : r.op === 'eq' ? { id: 'varEquals', params: { var: varDoContador(r.contador), value: Math.max(0, +(r.meta ?? 1) || 0) } } : r.op === 'gt' ? (r.outro ? { id: 'varAboveVar', params: { var: varDoContador(r.contador), other: varDoContador(r.outro) } } : null) : { id: 'varAbove', params: { var: varDoContador(r.contador), value: (r.meta || 3) - 1 } };
       default: return null;
     }
   }).filter(Boolean);
@@ -550,7 +551,7 @@ function montarDcamp(reusar) {
   const cid = slug(campanha.meta.name || 'campaign');
   const ids = {}; const usados = [];
   campanha.nos.filter(ehAncora).forEach(n => { ids[n.id] = idUnico(slug(nomeDoNo(n) === rotuloDoNo(n) ? rotuloDoNo(n) : nomeDoNo(n)), usados); usados.push(ids[n.id]); });
-  const acaoExp = a => a.action === 'remember' ? { action: 'setVar', var: varEscolha(a.nome), value: 1 } : a.action === 'variavel' ? { action: 'changeVar', var: varEscolha(a.nome), op: ['add', 'sub', 'set', 'addvar'].includes(a.op) ? a.op : 'add', value: Math.max(0, +(a.n ?? 1) || 0), ...(a.op === 'addvar' && a.outra ? { other: varEscolha(a.outra) } : {}) } : a.action === 'unlockNode' || a.action === 'completeNode' ? { action: a.action, node: ids[a.node] || a.node } : a.action === 'giveItem' ? { action: 'giveItem', item: idItemExportado(a.item), qty: a.qty || 1 } : { ...a };
+  const acaoExp = a => a.action === 'remember' ? { action: 'setVar', var: varEscolha(a.nome), value: 1 } : a.action === 'variavel' ? { action: 'changeVar', var: varEscolha(a.nome), op: ['add', 'sub', 'set', 'addvar', 'rand'].includes(a.op) ? a.op : 'add', value: a.op === 'rand' ? faixaDoSorteio(a)[0] : Math.max(0, +(a.n ?? 1) || 0), ...(a.op === 'rand' ? { to: faixaDoSorteio(a)[1] } : {}), ...(a.op === 'addvar' && a.outra ? { other: varEscolha(a.outra) } : {}) } : a.action === 'unlockNode' || a.action === 'completeNode' ? { action: a.action, node: ids[a.node] || a.node } : a.action === 'giveItem' ? { action: 'giveItem', item: idItemExportado(a.item), qty: a.qty || 1 } : { ...a };
   const dialogues = campanha.dialogos.map(d => { const seg = campanha.dialogos.find(x => (x.depois || []).includes(d.id)); return { id: d.id, type: d.type || 'normal', speaker: d.speaker ? idPersonagemExportado(d.speaker) : '', title: textoComValores(d.title || ''), text: textoComValores(d.text || ''), cast: (d.cast || []).map(idPersonagemExportado), background: d.background ?? FUNDO_PADRAO,
     options: d.type === 'choice' ? (d.options || []).filter(o => o.text).map(o => ({ text: textoComValores(o.text), then: [...(o.lembrar && (o.lembrarNome || o.text) ? [{ action: 'setVar', var: varEscolha(o.lembrarNome || o.text), value: 1 }] : []), ...(o.acoes || []).map(acaoExp), ...(o.next ? [{ action: 'showDialogue', dialogue: o.next }] : [])] })) : [], next: d.type === 'choice' ? '' : (seg ? seg.id : ''), actions: (d.acoes || []).map(acaoExp), ...(d.type === 'video' ? { video: d.video?.arquivo || '' } : {}) }; });
   const copia = Object.fromEntries(dialogues.map(d => [d.id, d]));

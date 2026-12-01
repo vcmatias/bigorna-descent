@@ -76,13 +76,15 @@ namespace Bigorna.Campanha
         public int Var(string nome) => Variaveis.TryGetValue(nome ?? "", out var v) ? v : _inicios.TryGetValue(nome ?? "", out var i) ? i : 0;
         /// <summary>v377: nunca abaixo de 0 nem acima do maximo da variavel (as de sim/nao, 1).</summary>
         public void PorVar(string nome, int valor) { if (string.IsNullOrEmpty(nome)) return; valor = Math.Max(0, valor); if (_maximos.TryGetValue(nome, out var mx) && mx > 0 && valor > mx) valor = mx; Variaveis[nome] = valor; Guardar(); }
-        /// <summary>v377: somar (ou tirar, com n negativo), definir ou somar o valor de outra variavel.</summary>
-        public void Mudar(string nome, string op, int n, string outra)
+        /// <summary>v377: somar (ou tirar, com n negativo), definir ou somar o valor de outra variavel. v383: «rand» sorteia de n a ate.</summary>
+        public void Mudar(string nome, string op, int n, string outra, int ate = 0)
         {
             if (string.IsNullOrEmpty(nome)) return;
+            if (op == "rand") { int de = Math.Min(n, ate), a = Math.Max(n, ate); n = _sorte.Next(de, a + 1); op = "set"; Log.Info("  campanha: sorteio de " + de + " a " + a); }
             int v = op == "set" ? n : op == "sub" ? Var(nome) - n : op == "addvar" ? Var(nome) + Var(outra) : Var(nome) + n;
             PorVar(nome, v); Log.Info("  campanha: " + nome + " = " + Var(nome));
         }
+        static readonly Random _sorte = new Random();
         [JsonIgnore] Dictionary<string, int> _inicios = new Dictionary<string, int>(), _maximos = new Dictionary<string, int>();
         public void Liberar(string id) { if (string.IsNullOrEmpty(id) || Liberados.Contains(id)) return; Liberados.Add(id); Log.Info("nó liberado: " + id); Guardar(); }
         public void Completar(string id)

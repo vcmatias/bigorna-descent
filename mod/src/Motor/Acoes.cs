@@ -176,8 +176,10 @@ namespace Bigorna.Motor
                 case "randomVariable":
                 {
                     var v = P.Texto(p, "var") ?? "sorte";
-                    Roteiro.Vars[v] = UnityEngine.Random.Range(P.Inteiro(p, "min", 1), P.Inteiro(p, "max", 6) + 1);
-                    Log.Info("  " + v + " = " + Roteiro.Vars[v] + " (sorteio)");
+                    int de = P.Inteiro(p, "min", 1), ate = P.Inteiro(p, "max", 6); if (ate < de) { var t = de; de = ate; ate = t; }
+                    Roteiro.Vars[v] = UnityEngine.Random.Range(de, ate + 1);
+                    Log.Info("  " + v + " = " + Roteiro.Vars[v] + " (sorteio de " + de + " a " + ate + ")");
+                    Roteiro.VarMudou(v);   // v383: o «usar» de um contador e os requisitos olham o numero sorteado
                     break;
                 }
                 case "subVariable": { var v = P.Texto(p, "var") ?? ""; Roteiro.Vars[v] = NoLimite(p, Roteiro.Var(v) - P.Inteiro(p, "value", 1)); Log.Info("  " + v + " = " + Roteiro.Vars[v]); Roteiro.VarMudou(v); break; }
@@ -606,7 +608,7 @@ namespace Bigorna.Motor
                     // v377: somar, tirar, definir ou somar outra variavel da campanha (nunca abaixo de 0 nem acima do maximo)
                     var v = P.Texto(p, "var"); var est = Campanha.Campanha.Estado;
                     if (string.IsNullOrEmpty(v) || est == null || !Campanha.Campanha.NoMapa) { Log.Info("  changeCampaignVar: sem campanha aberta"); break; }
-                    est.Mudar(v, P.Texto(p, "op", "add"), P.Inteiro(p, "value", 1), P.Texto(p, "other"));
+                    est.Mudar(v, P.Texto(p, "op", "add"), P.Inteiro(p, "value", 1), P.Texto(p, "other"), P.Inteiro(p, "to", 0));
                     Roteiro.VarMudou("campaign:" + v);   // (o «usar» de uma variavel da campanha olha a mudanca)
                     break;
                 }

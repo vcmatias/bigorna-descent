@@ -24,7 +24,9 @@ bash ../app/build.sh >/dev/null
 APP=()
 for f in ../app/out/*; do APP+=("-resource:$f,Bigorna.App.$(basename "$f" | tr ' ' '_')"); done
 # (v259: as tabelas dos textos do gerador de mapas nas linguas do jogo, para o mapa oneshot)
-if [ -f ../tools/gerador_trad/montar.py ]; then python3 ../tools/gerador_trad/montar.py >/dev/null; fi   # (as tabelas do gerador, quando as fontes delas estão aqui)
+# (as fontes das tabelas v267-v382 se perderam com a nuvem em 11/2026: valem as tabelas da 0.2.7, tiradas da DLL publicada)
+if [ -d ../tools/gerador_trad/congelado-0.2.7 ]; then mkdir -p ../editor/dist/gerador; cp ../tools/gerador_trad/congelado-0.2.7/*.js ../editor/dist/gerador/
+elif [ -f ../tools/gerador_trad/montar.py ]; then python3 ../tools/gerador_trad/montar.py >/dev/null; fi
 for f in ../editor/dist/gerador/bigorna-gerador-*.js; do [ -e "$f" ] || continue; l=$(basename "$f" .js); APP+=("-resource:$f,Bigorna.Gerador.${l#bigorna-gerador-}.js"); done
 dotnet "$CSC" -nologo -target:library -out:out/Bigorna.dll -langversion:8.0 -nullable:disable -optimize+ -debug:portable \
   -nowarn:CS1701,CS1702,CS0618 -define:BIGORNA -resource:"$EDITOR",Bigorna.Salas.html -resource:../editor/dist/publico/Bigorna-Gerador.html,Bigorna.PaginaDoGerador.html "${APP[@]}" \
