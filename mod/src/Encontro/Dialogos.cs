@@ -28,6 +28,7 @@ namespace Bigorna.Encontro
             public string Fundo;
             public List<string> Elenco;   // outros retratos no quadro narrativo
             public bool Continua;         // narrativo: outra caixa vem logo depois (o quadro fica aberto, sem voltar a cidade)
+            public int DeNovo;            // v386: quantas vezes a pergunta voltou por ter sumido sem resposta
             public Func<Action, bool> Abrir;  // uma janela propria do mod (a loja, o arsenal): abre na vez dela; a fila espera ela fechar
         }
         /// <summary>O ultimo quadro narrativo ficou aberto esperando a proxima caixa da cena.</summary>
@@ -349,7 +350,14 @@ namespace Bigorna.Encontro
                     _atual = null;
                     _sumiuDesde = -1f;
                     _fechouEm = Time.unscaledTime;
-                    Terminar(p, -1);
+                    // (v386: uma pergunta ou um teste que sumiu sem resposta (outra tela do jogo fechou o quadro, como a fase das trevas
+                    //  começando) volta: antes ela contava como «nenhuma opção», e a decisão se perdia sem ninguém ver)
+                    if (_viuAberto && p.Abrir == null && (p.Desafio || (p.Opcoes != null && p.Opcoes.Count > 0)) && p.DeNovo < 5 && Jogo.EmEncontro)
+                    {
+                        p.DeNovo++; Log.Info("a pergunta sumiu sem resposta: ela volta");
+                        var resto = _fila.ToArray(); _fila.Clear(); _fila.Enqueue(p); foreach (var r in resto) _fila.Enqueue(r);
+                    }
+                    else Terminar(p, -1);
                 }
             }
             // o jogador esta noutra tela (a ficha de um monstro, o inventario, o registro da missao…): a fila espera ele voltar ao

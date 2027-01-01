@@ -11,7 +11,9 @@ namespace Bigorna.Campanha
     /// <summary>Toca os dialogos da campanha (quadros narrativos do jogo), encadeando "next" e as escolhas com as suas acoes.</summary>
     public static class Conversa
     {
-        const int Fundura = 30;
+        /// <summary>O freio de uma cena em círculo. (v386: eram 30 caixas seguidas, e uma cena mais longa que isso acabava no
+        /// meio, sem as ações das últimas caixas.)</summary>
+        const int Fundura = 400;
 
         /// <summary>Toca uma cena da campanha. As caixas seguem no mesmo quadro (sem voltar a cidade entre uma e outra); o quadro
         /// fecha no fim da cena, antes de um filme ou antes de qualquer outro quadro.</summary>
@@ -83,9 +85,11 @@ namespace Bigorna.Campanha
                 return System.Text.RegularExpressions.Regex.Replace(t, @"\{hero(\d)\}", m => Nome(int.Parse(m.Groups[1].Value)), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             }
             var quem0 = Id(d.Personagem);
+            // (v386: antes de a mesa escolher o grupo (a abertura da campanha), a fala de um herói saía sem dizer de quem é)
+            var tituloDe = Texto(d.Titulo); if (hs.Count == 0 && quem0 == null && !string.IsNullOrEmpty(d.Personagem) && string.IsNullOrEmpty(tituloDe)) tituloDe = Idioma.T("Um dos heróis", "One of the heroes");
             var copia = new Dcamp.Dialogo
             {
-                Id = d.Id, Tipo = d.Tipo, Personagem = quem0, Titulo = Texto(d.Titulo), Texto = Texto(d.Texto), Fundo = d.Fundo, Seguinte = d.Seguinte, Acoes = d.Acoes,
+                Id = d.Id, Tipo = d.Tipo, Personagem = quem0, Titulo = tituloDe, Texto = Texto(d.Texto), Fundo = d.Fundo, Seguinte = d.Seguinte, Acoes = d.Acoes,
                 Elenco = (d.Elenco ?? new List<string>()).Select(Id).Where(x => !string.IsNullOrEmpty(x) && x != quem0).Distinct().ToList(),
                 Opcoes = (d.Opcoes ?? new List<Dcamp.Opcao>()).Select(o => new Dcamp.Opcao { Texto = Texto(o.Texto), Entao = o.Entao }).ToList()
             };

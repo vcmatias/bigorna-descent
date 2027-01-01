@@ -87,8 +87,8 @@ namespace Bigorna.Menu
                 var de = Encontro.GrupoDoSave.JogoDoSave(s.Slot);
                 if (de == null) return T("Não consegui ler a partida gravada.", "Could not read the saved game.");
                 var salvar = SingletonBehaviour<SaveLoadController>.Instance;
-                // (v267: sem limite de ranhuras; o jogo tem a constante MAX_SAVE_SLOT = 10, mas nao a usa, e a Nova campanha dele
-                //  grava na primeira ranhura livre, como aqui. Com as partidas das campanhas da comunidade, dez se passa logo.)
+                // (v267: sem o limite de dez partidas da Nova campanha do jogo: a partida vai para a primeira ranhura livre. A Nova
+                //  campanha do jogo conta so as partidas dele: LimiteDeRanhuras, v387)
                 var campanhaId = Act.ActI.AsCampaignId();
                 var nova = new SerializedGame(campanhaId);
                 nova.Initialize();

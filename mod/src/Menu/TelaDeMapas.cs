@@ -598,7 +598,7 @@ namespace Bigorna.Menu
             try { int n = GrupoDoSave.JogoDoSave(_equipe.Slot)?.ActivePlayers?.Count(x => x != null) ?? 0; if (n >= 2) _nHeroisOS = Mathf.Clamp(n, 2, 4); } catch (Exception ex) { Log.Info("heróis do save: " + ex.Message); }
         }
         static int AtosEscolhidos() { int a = Oneshot.Atos(); return a == 2 && !_usarAto2 ? 1 : a; }   // (v285: com equipe nova ou gravada)
-        static string _sementeDigitada = "", _avisoOS;
+        static string _sementeDigitada = "", _avisoOS; static bool _sementeNoCampo;
         static Oneshot.Resultado _gerado;
         static bool _gerandoOS, _verSimulacao, _maisOpcoesOS;   // (v368: «Ver detalhes» do resultado e «Mais opções»)
 
@@ -808,6 +808,7 @@ namespace Bigorna.Menu
 
         static void DialogoOneshot(bool fade)
         {
+            _sementeNoCampo = false;
             if (!_gerandoOS) Oneshot.AbrirGerador();   // (v274: se fechou, abre de novo)
             try
             {
@@ -976,6 +977,7 @@ namespace Bigorna.Menu
                         // (v266: uma semente digitada: a de 7 caracteres traz a duracao, a dificuldade e as caixas; outra vale com o que esta escolhido)
                         if (!_gerandoOS)
                         {
+                            _sementeNoCampo = true;
                             var fsem = Fileira(58f);
                             CampoDeTexto(fsem.transform, _sementeDigitada, T("semente", "seed"), new Vector2(300f, 52f), t => _sementeDigitada = t);
                             Botao(fsem.transform, T("Usar esta semente", "Use this seed"), new Vector2(300f, 52f), () => UsarSemente(_sementeDigitada));
@@ -1040,7 +1042,8 @@ namespace Bigorna.Menu
                 var principal = Embaixo(seguir, _gerandoOS ? T("Gerando…", "Generating…") : pronto ? T("Jogar", "Play") : T("Gerar", "Generate"), new Vector2(-220f, 80f), () =>
                 {
                     if (_gerandoOS) return;
-                    if (!pronto) { Som("UI_Click"); GerarOneshot(); return; }
+                    // (v386: com uma semente escrita no campo à vista, «Gerar» usa a semente; antes, ela era ignorada e saía outro mapa)
+                    if (!pronto) { Som("UI_Click"); if (_sementeNoCampo && !string.IsNullOrWhiteSpace(_sementeDigitada)) UsarSemente(_sementeDigitada); else GerarOneshot(); return; }
                     Som("UI_Embark");
                     Formato.Dmap m = null;
                     try { m = Formato.Dmap.Carregar(_gerado.Caminho); } catch (Exception ex) { Log.Erro("mapa oneshot: lendo o mapa", ex); }
@@ -1122,6 +1125,7 @@ namespace Bigorna.Menu
                 _duracaoOS = ls.Value.duracao; _difOS = ls.Value.dificuldade; if (ls.Value.ajuste >= -2) _ajusteOS = ls.Value.ajuste; else Oneshot.DifEAjuste(ls.Value.perigo, out _difOS, out _ajusteOS); s = s.ToLowerInvariant().Replace(" ", "");
             }
             Log.Info("mapa oneshot: semente digitada «" + s + "»" + (ls != null ? " (traz duração, dificuldade e caixas)" : ""));
+            _sementeDigitada = "";   // (usada: o próximo «Gerar» faz um mapa novo)
             GerarOneshot(s);
         }
 

@@ -62,6 +62,9 @@ namespace Bigorna.Encontro
             Log.Info("  som de «" + id + "»: " + nome);
         }
 
+        /// <summary>v386: os arquivos de som do monstro da Oficina valem para a figura com nome próprio que saiu dele.</summary>
+        public static void Herdar(string id, string de) { if (id != null && de != null && _arquivos.TryGetValue(de, out var a)) _arquivos[id] = a; }
+
         static void Por(EnemyModel m, string campo, object valor)
         {
             try { typeof(EnemyModel).GetField(campo)?.SetValue(m, valor); }

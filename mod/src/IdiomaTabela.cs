@@ -21,6 +21,7 @@ namespace Bigorna
 
         static Dictionary<string, string[]> Montar() => new Dictionary<string, string[]>
         {
+            ["One of the heroes"] = new[] { "Uno de los héroes", "Un des héros", "Einer der Helden", "Uno degli eroi", "Jeden z bohaterów", "Az egyik hős", "其中一位英雄", "Jeden z hrdinů", "영웅 중 한 명", "Один из героев", "其中一位英雄" },
             ["This map needs "] = new[] { "Este mapa necesita ", "Cette carte a besoin ", "Diese Karte benötigt ", "Questa mappa richiede ", "Ta mapa wymaga ", "Ehhez a térképhez kell ", "此地图需要 ", "Tato mapa potřebuje ", "이 맵을 플레이하려면 ", "Для этой карты не хватает ", "此地圖需要 " },
             ["the package "] = new[] { "el paquete ", "du pack ", "das Paket ", "il pacchetto ", "pakietu ", "ez a csomag: ", "内容包 ", "balíček ", "다음 패키지가 필요합니다: ", "пакета ", "內容包 " },
             ["the packages "] = new[] { "los paquetes ", "des packs ", "die Pakete ", "i pacchetti ", "pakietów ", "ezek a csomagok: ", "以下内容包 ", "balíčky ", "다음 패키지들이 필요합니다: ", "пакетов ", "以下內容包 " },

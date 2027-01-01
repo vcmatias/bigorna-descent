@@ -26,7 +26,7 @@ namespace Bigorna.Menu
     /// - comandos.jsonl: uma linha JSON por comando, {"id": "1", "cmd": "...", ...}; a resposta sai em respostas.jsonl, com o
     ///   mesmo id. Os comandos usam os botoes e os metodos que o jogador e o modo de teste (F7) usam:
     ///   estado · botoes · clicar {texto | caminho, n} · digitar {texto, campo} · usar {indice, heroi}
-    ///   · abrirSala {grupo} · derrotarTodos · derrotar {guid} · vencer · testesPassam {valor} · acao {acao, params}
+    ///   · abrirSala {grupo} · derrotarTodos · derrotar {guid} · ferirHeroi {heroi} · vencer · testesPassam {valor} · acao {acao, params}
     ///   · gatilho {gatilho: o id do gatilho do mapa, semCondicoes} · anotar {texto}.
     /// v300 (atalhos, espera, velocidade, confiança; nada disso roda com o canal desligado):
     ///   mapas · abrirMapa {mapa: arquivo ou nome, herois: [ids ou nomes]} · herois {herois} (a próxima escolha de heróis do mod
@@ -350,6 +350,14 @@ namespace Bigorna.Menu
                     if (!noMapa) return Erro("fora de um mapa do Bigorna");
                     var e = Jogo.Inimigos.FirstOrDefault(x => string.Equals(x.GUID, (string)c["guid"], StringComparison.OrdinalIgnoreCase)); if (e == null) return Erro("monstro inexistente");
                     var quem = Acoes.DerrotarPorHeroi(e, (int?)c["heroi"] ?? 0); return quem == null ? Erro("não deu para derrotar") : Ok(Inimigos.NomeDoInimigo(e) + " por " + quem);   // (v277: pelas mãos de um herói, o índice em «heroi»)
+                }
+                // v386: o «Ferir herói» do jogo, pelo caminho dele (três vezes: leve, grave, derrotado)
+                case "ferirHeroi":
+                {
+                    if (!noMapa) return Erro("fora de um mapa do Bigorna");
+                    if (Depuracao.Ocupado()) return Erro("o jogo está ocupado (gravando, pondo monstros ou com um quadro aberto)");
+                    int i = (int?)c["heroi"] ?? 0; var hs = Jogo.Partida?.ActivePlayers; if (hs == null || i < 0 || i >= hs.Count) return Erro("herói inexistente");
+                    var antes = hs[i].HealthState.ToString(); Jogo.Controle.PerformHeroInjured(i); return Ok(hs[i].HeroId + ": " + antes);
                 }
                 case "vencer": if (!noMapa) return Erro("fora de um mapa do Bigorna"); Roteiro.Completar(true); return Ok();
                 case "testesPassam": Depuracao.TestesPassam = (bool?)c["valor"] ?? true; if (!Depuracao.Ligada) Depuracao.Alternar(); return Ok(Depuracao.TestesPassam);

@@ -24,10 +24,24 @@ namespace Bigorna.Motor
         public static void Executar(List<Dmap.Clausula> lista, Dmap.Gatilho dono)
         {
             if (lista == null) return;
+            List<Action> cena = null;   // (v386: o que espera a última cena desta lista acabar)
             for (int i = 0; i < lista.Count; i++)
             {
                 var a = lista[i];
                 if (a == null || string.IsNullOrEmpty(a.Id)) continue;
+                // (v386: uma pergunta posta depois de uma cena, na mesma lista, vem depois dela. A cena espera os avisos da fila (a sala
+                //  montada antes da conversa), e a pergunta entrava na fila na frente: a mesa decidia antes de ouvir a conversa)
+                if (cena != null && TemPergunta(a, 0))
+                {
+                    int objeto = Roteiro.ObjetoDaPergunta; var pergunta = DaPergunta(); var mapaDaCena = Roteiro.Mapa;
+                    cena.Add(() =>
+                    {
+                        if (!Roteiro.EmMarcha || !ReferenceEquals(Roteiro.Mapa, mapaDaCena)) return;
+                        int antes = Roteiro.ObjetoDaPergunta; Roteiro.ObjetoDaPergunta = objeto; _guardada = pergunta;
+                        try { Executar(new List<Dmap.Clausula> { a }, dono); } finally { Roteiro.ObjetoDaPergunta = antes; _guardada = null; }
+                    });
+                    continue;
+                }
                 if (a.Id == "wait")
                 {
                     float s = Mathf.Max(0f, P.Inteiro(a.Params, "seconds", 1));
@@ -42,11 +56,51 @@ namespace Bigorna.Motor
                 if (remove) Tabuleiro.IniciarLote();
                 try { Uma(a, dono); }
                 catch (Exception ex) { Log.Erro("a ação «" + a.Id + "» falhou", ex); }
+                if (a.Id == "playScene") { if (_depoisDaCena != null) cena = _depoisDaCena; _depoisDaCena = null; }
                 var prox = i + 1 < lista.Count ? lista[i + 1] : null;
                 if (remove && !(prox != null && (prox.Id == "removeRoom" || prox.Id == "removeTile"))) Tabuleiro.FecharLote();
             }
             Tabuleiro.FecharLote();
             Anunciar();
+        }
+
+        static List<Action> _depoisDaCena;
+
+        /// <summary>v386: de quem é a pergunta que vai abrir, e qual das dele. O mapa marca isso logo antes dela (escolha-N e teste-N, com o
+        /// número do objeto, do monstro ou do contador). A resposta chega bem depois, quando outra pergunta já pode ter mudado a marca, ou
+        /// vinda de um contador que outro objeto fez andar: por isso o dono e a marca ficam guardados com a pergunta e voltam na resposta.</summary>
+        sealed class Pergunta
+        {
+            public int Objeto = -1, Escolha, Teste; public string Dono;
+            public void Responder(int opcao)
+            {
+                if (Dono != null) { Roteiro.Vars["escolha-" + Dono] = Escolha; Roteiro.Vars["teste-" + Dono] = Teste; }
+                Roteiro.Escolheu(opcao, Objeto);
+            }
+        }
+        static string _donoMarcado; static Pergunta _guardada;
+        static void MarcarDono(string v)
+        {
+            if (v == null) return;
+            if (v.StartsWith("escolha-", StringComparison.Ordinal)) _donoMarcado = v.Substring(8);
+            else if (v.StartsWith("teste-", StringComparison.Ordinal)) _donoMarcado = v.Substring(6);
+        }
+        static Pergunta DaPergunta()
+        {
+            var d = _donoMarcado; _donoMarcado = null;
+            if (d == null) return _guardada ?? new Pergunta { Objeto = Roteiro.ObjetoDaPergunta };
+            return new Pergunta { Dono = d, Escolha = Roteiro.Var("escolha-" + d), Teste = Roteiro.Var("teste-" + d),
+                Objeto = int.TryParse(d, out var n) ? n : d == "undefined" ? Roteiro.SemDono : Roteiro.ObjetoDaPergunta };
+        }
+
+        /// <summary>v386: a ação abre uma pergunta ou um teste (ela, ou alguma de dentro de um «se»).</summary>
+        static bool TemPergunta(Dmap.Clausula a, int prof)
+        {
+            if (a == null || prof > 8) return false;
+            if (a.Id == "showChoice" || a.Id == "showChallenge" || a.Id == "askYesNo" || a.Id == "showVirtueChoice") return true;
+            if (a.Id != "if" || a.Params == null) return false;
+            foreach (var k in new[] { "then", "else", "actions" }) if ((P.Clausulas(a.Params, k) ?? new List<Dmap.Clausula>()).Any(x => TemPergunta(x, prof + 1))) return true;
+            return false;
         }
 
         static IEnumerator Depois(float s, List<Dmap.Clausula> resto, Dmap.Gatilho dono, Dmap mapa)
@@ -187,11 +241,11 @@ namespace Bigorna.Motor
                 {
                     var v = P.Texto(p, "var") ?? "resposta";
                     var sim = P.Texto(p, "yes") ?? T("Sim", "Yes"); var nao = P.Texto(p, "no") ?? T("Não", "No");
-                    int objeto = Roteiro.ObjetoDaPergunta;
+                    var pergunta = DaPergunta();
                     Dialogos.Escolha(P.Texto(p, "text") ?? "?", new List<string> { sim, nao }, i =>
                     {
                         Roteiro.Vars[v] = i == 0 ? 1 : 0;
-                        Roteiro.Escolheu(i, objeto);
+                        pergunta.Responder(i);
                     });
                     break;
                 }
@@ -427,7 +481,7 @@ namespace Bigorna.Motor
                 case "removeRoom": Tabuleiro.RemoverGrupo(P.Texto(p, "group")); break;
                 case "removeTile": Tabuleiro.RemoverPeca(P.Inteiro(p, "tile", -1), P.Booleano(p, "keep", false)); break;
                 case "moveTile": { var c = P.Celula(p, "pos"); if (c != null) Tabuleiro.MoverPeca(P.Inteiro(p, "tile", -1), c[0], c[1], P.Inteiro(p, "rot", 0), P.Inteiro(p, "level", 0)); break; }
-                case "setVar": Roteiro.Vars[P.Texto(p, "var") ?? ""] = P.Inteiro(p, "value", 1); break;
+                case "setVar": Roteiro.Vars[P.Texto(p, "var") ?? ""] = P.Inteiro(p, "value", 1); MarcarDono(P.Texto(p, "var")); break;
                 case "announceMission": Roteiro.AnunciarMissao(P.Texto(p, "mission")); break;
                 case "blockCells":
                 case "unblockCells":
@@ -478,9 +532,8 @@ namespace Bigorna.Motor
                 case "additionalAction": Dialogos.Mensagem(AcaoAdicional()); break;
                 case "showChoice":
                 {
-                    var opcoes = P.Textos(p, "options") ?? new List<string>();
+                    var opcoes = P.Textos(p, "options") ?? new List<string>(); var pergunta = DaPergunta();
                     if (opcoes.Count == 0) { Dialogos.Mensagem(P.Texto(p, "text")); break; }
-                    int objeto = Roteiro.ObjetoDaPergunta;
                     // "once": para cada resposta, a variavel que diz que ela ja foi escolhida (uma busca: cada opcao uma vez so)
                     var umaVez = P.Textos(p, "once");
                     List<bool> ativas = null;
@@ -493,7 +546,7 @@ namespace Bigorna.Motor
                             break;
                         }
                     }
-                    Dialogos.Escolha(P.Texto(p, "text") ?? "", opcoes.Take(5).ToList(), i => Roteiro.Escolheu(i, objeto), null, ativas);
+                    Dialogos.Escolha(P.Texto(p, "text") ?? "", opcoes.Take(5).ToList(), i => pergunta.Responder(i), null, ativas);
                     break;
                 }
                 case "showChallenge":
@@ -503,7 +556,7 @@ namespace Bigorna.Motor
                     //   ("Passou" / "Falhou", as palavras do jogo);
                     // - secreto: os jogadores informam quantos sucessos tiraram, sem saber quantos são precisos;
                     // - acumulado: os sucessos de cada tentativa somam (uma fechadura, uma porta pesada) até chegar ao total
-                    int objeto = Roteiro.ObjetoDaPergunta;
+                    var pergunta = DaPergunta(); int objeto = pergunta.Objeto;
                     int alvo = P.Inteiro(p, "successes", 0);
                     if (alvo <= 0)
                     {
@@ -519,7 +572,7 @@ namespace Bigorna.Motor
                     {
                         Roteiro.Vars["ultimoDesafio"] = ok ? 1 : 0;
                         Log.Info("  teste: " + (ok ? "sucesso" : "fracasso"));
-                        Roteiro.Escolheu(ok ? 0 : 1, objeto);
+                        pergunta.Responder(ok ? 0 : 1);
                     };
                     if (Menu.Depuracao.PassarTeste) { Log.Info("  [teste] o teste passa sozinho"); Roteiro.Vars["ultimosSucessos"] = meta; if (acumulado) Roteiro.Vars[chave] = 0; resultado(true); break; }
                     if (!secreto && !acumulado)
@@ -550,8 +603,8 @@ namespace Bigorna.Motor
                 }
                 case "showVirtueChoice":
                 {
-                    int objeto = Roteiro.ObjetoDaPergunta;
-                    Dialogos.Escolha(P.Texto(p, "text") ?? "", new List<string> { P.Texto(p, "option1") ?? T("Primeira virtude", "First virtue"), P.Texto(p, "option2") ?? T("Segunda virtude", "Second virtue") }, i => Roteiro.Escolheu(i, objeto));
+                    var pergunta = DaPergunta();
+                    Dialogos.Escolha(P.Texto(p, "text") ?? "", new List<string> { P.Texto(p, "option1") ?? T("Primeira virtude", "First virtue"), P.Texto(p, "option2") ?? T("Segunda virtude", "Second virtue") }, i => pergunta.Responder(i));
                     break;
                 }
                 case "setObjectiveText": Roteiro.DefinirTextoObjetivo(P.Texto(p, "text") ?? "", P.Booleano(p, "final", false)); break;
@@ -581,7 +634,12 @@ namespace Bigorna.Motor
                     // (v314: "scene": o nome da cena; quando ela acaba, dispara o evento sceneEnd com esse nome, e o que vem depois
                     //  dela no mapa, como o texto da primeira sala depois da cena de abertura, espera por ele)
                     var nomeDaCena = P.Texto(p, "scene");
-                    Action fimDaCena = string.IsNullOrEmpty(nomeDaCena) ? (Action)null : () => { try { Roteiro.FimDaCena(nomeDaCena); } catch (Exception ex) { Log.Erro("sceneEnd", ex); } };
+                    var esperam = _depoisDaCena = new List<Action>();
+                    Action fimDaCena = () =>
+                    {
+                        if (!string.IsNullOrEmpty(nomeDaCena)) try { Roteiro.FimDaCena(nomeDaCena); } catch (Exception ex) { Log.Erro("sceneEnd", ex); }
+                        foreach (var f in esperam) try { f(); } catch (Exception ex) { Log.Erro("depois da cena", ex); }
+                    };
                     if (Nucleo.Instancia != null) { CenasPorTocar++; Nucleo.Instancia.StartCoroutine(CenaDepoisDosAvisos(cena, primeira, fimDaCena)); } else Campanha.Conversa.Tocar(cena, primeira, fimDaCena);
                     break;
                 }

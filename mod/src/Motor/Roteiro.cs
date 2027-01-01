@@ -80,6 +80,8 @@ namespace Bigorna.Motor
         static bool _redeDeSeguranca;
         static float _proximaOlhada;
         public static int ObjetoDaPergunta = -1;
+        /// <summary>v386: as perguntas dos contadores e dos eventos do mapa nos arquivos de antes da v386, que saíam sem dono («escolha-undefined»).</summary>
+        public const int SemDono = 39999;
         public static readonly List<string> Pendencias = new List<string>();
 
         public static void Comecar(Dmap m)
@@ -179,6 +181,7 @@ namespace Bigorna.Motor
             _saudeVista.Clear();
             _perdido = false;
             _fecharCom = null; Resultado = null;
+            EsquecerTermosDoFim();
             _redeDeSeguranca = false;
             ObjetoDaPergunta = -1;
             Pendencias.Clear();
@@ -297,6 +300,10 @@ namespace Bigorna.Motor
             // a resposta de um objeto so vale para uma pergunta desse objeto: uma escolha sem objeto nao a dispara
             if (string.Equals(g.Evento?.Id, "choiceMade", StringComparison.OrdinalIgnoreCase) && p.TryGetValue("interactable", out var dono) && dono != null && dono.ToString().Length > 0
                 && !dados.Any(d => d.chave == "interactable")) return false;
+            // (v386: nesses arquivos, a resposta à pergunta de um contador corria de novo a cada resposta de mesmo número dada a outro objeto)
+            if (string.Equals(g.Evento?.Id, "choiceMade", StringComparison.OrdinalIgnoreCase) && g.Condicoes != null
+                && g.Condicoes.Any(c => c != null && c.Params != null && (P.Texto(c.Params, "var") ?? "").EndsWith("-undefined", StringComparison.Ordinal))
+                && !dados.Any(d => d.chave == "interactable" && d.valor is int vo && vo == SemDono)) return false;
             return true;
         }
 
@@ -411,6 +418,11 @@ namespace Bigorna.Motor
         {
             try { FecharSeForHora(); } catch (Exception ex) { Log.Erro("fechando a partida", ex); }
             if (!EmMarcha) return;
+            // (v385: o jogo encerrando o mapa por conta própria, com o roteiro ainda em marcha, é a regra do herói caído: no jogo,
+            //  quem muda o ferimento grave para "derrotado" é o roteiro HeroInjuredTree, e ele fecha a missão antes de o estado
+            //  mudar; o roteiro nunca via o herói derrotado, o resultado ficava em branco, e o quadro de fim mostrava a vitória)
+            try { if (JogoEncerrando()) { _perdido = true; Log.Info("o jogo encerra o mapa sozinho (herói caído): missão perdida"); _redeDeSeguranca = true; Completar(false); return; } }
+            catch (Exception ex) { Log.Erro("olhando o fim do jogo", ex); }
             if (Time.unscaledTime < _proximaOlhada) return;
             _proximaOlhada = Time.unscaledTime + 0.35f;
             try { Olhar(); } catch (Exception ex) { Log.Erro("o roteiro falhou ao olhar a partida", ex); }
@@ -421,6 +433,9 @@ namespace Bigorna.Motor
             var gc = Jogo.Controle;
             var partida = Jogo.Partida;
             if (gc == null || partida == null) return;
+            // (v385: o herói derrotado é julgado antes de tudo: quando o jogo fecha a partida, ele tira os monstros da mesa, e o
+            //  roteiro via cada um "derrotado", disparava os gatilhos deles e dava o espólio de um mapa já perdido)
+            if (DerrotaPorHeroi()) return;
 
             // rodadas
             int rodada = gc.RoundCount;
@@ -511,6 +526,8 @@ namespace Bigorna.Motor
 
             // herois
             OlharHerois(partida);
+            // (v385: um herói derrotado perde o mapa antes de qualquer objetivo, mesmo com monstros entrando)
+            if (DerrotaPorHeroi()) return;
 
             // um gatilho deste batimento pode ter fechado o roteiro (vitoria/derrota): nada mais e julgado
             if (Inimigos.Gerando == 0 && EmMarcha)
@@ -777,6 +794,52 @@ namespace Bigorna.Motor
             Tabuleiro.Desmontado();
             _fecharCom = vitoria; Resultado = vitoria;
             _fecharDesde = Time.unscaledTime;
+            TermosDoFim(vitoria);
+        }
+
+        /// <summary>v385: as chaves do quadro de fim ganham o texto do resultado assim que ele sai: quando é o jogo quem fecha a partida
+        /// (o herói caído), ele mostra o quadro sem passar pelo nosso EndQuest, e a chave ficava com o texto da partida anterior.</summary>
+        static void TermosDoFim(bool vitoria)
+        {
+            try
+            {
+                var palavra = vitoria ? PalavraDaVitoria() : PalavraDaDerrota;
+                foreach (var chave in new[] { "END_ENCOUNTER", "END_OF_QUEST" }) if (_termosDoFim.Contains(chave) || Jogo.Texto(chave, chave) == chave) { Jogo.Termo(chave, palavra); _termosDoFim.Add(chave); }
+            }
+            catch (Exception ex) { Log.Info("termos do fim: " + ex.Message); }
+        }
+
+        static bool DerrotaPorHeroi()
+        {
+            if (!EmMarcha || _perdido) return false;
+            var hs = Jogo.Herois;
+            if (hs.Count == 0 || !hs.Any(h => h.HealthState == HeroHealth.Defeated)) return false;
+            _perdido = true; Log.Info("um herói caiu: missão perdida (regra do jogo)"); _redeDeSeguranca = true; Completar(false);
+            return true;
+        }
+
+        /// <summary>v386: fora do mapa, as chaves voltam a faltar, como o jogo as deixa: gravadas na fonte global de textos, elas
+        /// valeriam também para uma missão oficial aberta na mesma sessão.</summary>
+        static void EsquecerTermosDoFim()
+        {
+            if (_termosDoFim.Count == 0) return;
+            foreach (var chave in _termosDoFim) Jogo.TirarTermo(chave);
+            Log.Info("textos do quadro de fim devolvidos ao jogo");
+            _termosDoFim.Clear();
+        }
+
+        public static string PalavraDaDerrota => Idioma.T("Derrota. Os heróis recuam, feridos, e o mapa se perde.", "Defeat. The heroes fall back, wounded, and the map is lost.");
+
+        /// <summary>v385: o roteiro do fim da missão do próprio jogo em curso (o resumo da missão fica de fora: ele também abre no
+        /// meio da partida).</summary>
+        static bool JogoEncerrando()
+        {
+            var arvores = SingletonBehaviour<GameDefaultDialogueTrees>.IsInitialized ? SingletonBehaviour<GameDefaultDialogueTrees>.Instance : null;
+            var fim = arvores?.EndOfQuestTree;
+            if (fim == null) return false;
+            if (fim.isRunning) return true;
+            var processo = Jogo.Persistente?.ProcessStack?.CurrentProcess;
+            return processo != null && ReferenceEquals(processo, fim);
         }
 
         /// <summary>v377: o mapa da campanha foi vencido: os contadores com ponte somam (ou definem) a variavel da campanha.</summary>
@@ -846,8 +909,7 @@ namespace Bigorna.Motor
                 if (fim != null && fim.isRunning) { Log.Info("  o jogo já está fechando; não chamo por cima"); return; }
                 // (na cena emprestada as chaves do quadro de fim faltam e apareciam cruas, "END_ENCOUNTER": antes de fechar, elas
                 // ganham o texto do resultado, e o proprio jogo o mostra)
-                var palavra = vitoria ? PalavraDaVitoria() : Idioma.T("Derrota. Os heróis recuam, feridos, e o mapa se perde.", "Defeat. The heroes fall back, wounded, and the map is lost.");
-                foreach (var chave in new[] { "END_ENCOUNTER", "END_OF_QUEST" }) if (_termosDoFim.Contains(chave) || Jogo.Texto(chave, chave) == chave) { Jogo.Termo(chave, palavra); _termosDoFim.Add(chave); }
+                TermosDoFim(vitoria);
                 Jogo.Controle.EndQuest(vitoria);
                 Log.Info("  EndQuest(" + vitoria + ") chamado");
             }

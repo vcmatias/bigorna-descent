@@ -151,7 +151,7 @@ namespace Bigorna.Encontro
                 if (h == null || string.IsNullOrEmpty(h.HeroId)) continue;
                 var alvo = para.AllPlayers.FirstOrDefault(x => x != null && x.HeroId == h.HeroId);
                 if (alvo == null) continue;
-                int indice = alvo.Index;
+                int indice = alvo.Index; var saude = alvo.HealthState; int bonus = alvo.DamageBonus;
                 // (armas ou apetrecho da Oficina num heroi que volta: ele fica com os que tinha na partida)
                 var armas = alvo.EquippedWeapons; var padrao = alvo.DefaultWeaponsBuild; var apetrecho = alvo.EquippedTrinketId; int mao = alvo.EquippedWeaponIndex;
                 bool proprias = ((h.EquippedWeapons ?? new List<SerializedWeapon>()).Concat(h.DefaultWeaponsBuild ?? new List<SerializedWeapon>())
@@ -159,7 +159,10 @@ namespace Bigorna.Encontro
                 try { JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(h), alvo); } catch (Exception ex) { Log.Info("  herói " + h.HeroId + ": " + ex.Message); continue; }
                 alvo.Index = indice;
                 if (proprias) { alvo.EquippedWeapons = armas; alvo.DefaultWeaponsBuild = padrao; alvo.EquippedTrinketId = apetrecho; alvo.EquippedWeaponIndex = mao; Log.Info("  " + h.HeroId + ": armas da Oficina ficam no mapa"); }
-                if (novoMapa) alvo.HealthState = HeroHealth.Normal;   // (um mapa novo comeca com todos inteiros, como uma missao do jogo)
+                if (novoMapa) { alvo.HealthState = HeroHealth.Normal; alvo.DamageBonus = 0; }   // (um mapa novo comeca com todos inteiros, como uma missao do jogo)
+                // (v386: na volta, os ferimentos do mapa ficam nele: a partida de origem guarda os dela. O jogo só cura quem estava no
+                //  grupo da missão anterior, e um herói ferido ou derrotado num mapa do Bigorna entrava assim na missão oficial seguinte)
+                else { alvo.HealthState = saude; alvo.DamageBonus = bonus; }
             }
         }
 

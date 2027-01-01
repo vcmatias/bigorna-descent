@@ -38,6 +38,7 @@ namespace Bigorna
             try { GrupoDoSave.Batimento(); } catch (Exception ex) { Log.Erro("quadro do grupo", ex); }   // (v286)   // (v280: o Novo jogo + que volta do quadro de dificuldade)
             try { Menu.PainelMapas.Batimento(); if (Jogo.CenaAtual() == Scene.Titlescene) Menu.PainelMapas.Aquecer(); } catch (Exception ex) { Log.Erro("lendo os mapas da comunidade", ex); }   // (v263: a pasta lida ao fundo; na tela de título, antes do primeiro clique)
             try { Campanha.SavesDaComunidade.Batimento(); } catch (Exception ex) { Log.Erro("partidas da comunidade", ex); }
+            try { Campanha.LimiteDeRanhuras.Batimento(); } catch (Exception ex) { Log.Erro("limite de partidas", ex); }
             try { Menu.Atualizacao.Batimento(); } catch (Exception ex) { Log.Erro("atualização", ex); }
             try { MusicaPropria.Batimento(); } catch { }
             try { PacoteVirtual.Garantir(); } catch { }

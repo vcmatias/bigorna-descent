@@ -33,6 +33,9 @@ namespace Bigorna.Encontro
             Log.Info((string.IsNullOrEmpty(modelo) ? "cartão em pé" : "figura 3D «" + modelo + "»") + " para o monstro «" + idModelo + "» (escala " + escala.ToString("0.00") + ")");
         }
 
+        /// <summary>v386: a figura com nome próprio usa o cartão (ou a figura 3D) do monstro da Oficina de que ela saiu.</summary>
+        public static void Herdar(string idModelo, string de) { if (!string.IsNullOrEmpty(idModelo) && de != null && _defs.TryGetValue(de, out var d)) _defs[idModelo] = d; }
+
         /// <summary>A malha da figura 3D: o OBJ ao lado do .dmap (ou do .dcamp), lido uma vez.</summary>
         static Mesh Malha(Def d)
         {

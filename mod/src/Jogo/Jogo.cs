@@ -49,6 +49,13 @@ namespace Bigorna
             return chave;
         }
 
+        /// <summary>v386: tira um termo que o mod registrou (Termo): a chave volta a faltar.</summary>
+        public static void TirarTermo(string chave)
+        {
+            try { LocalizationManager.Sources.FirstOrDefault()?.RemoveTerm(chave); }
+            catch (Exception ex) { Log.Info("tirando o termo «" + chave + "»: " + ex.Message); }
+        }
+
         /// <summary>Uma tela do jogo por cima do mapa (a ficha de um monstro, o inventario, o registro, os ajustes…), fora os quadros
         /// de mensagem e de historia (os nossos avisos usam esses).</summary>
         public static bool OutraTela

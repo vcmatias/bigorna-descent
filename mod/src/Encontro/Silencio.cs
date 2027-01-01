@@ -225,8 +225,9 @@ namespace Bigorna.Encontro
             chave = chave.Trim();
             bool? r = Motor.Roteiro.Resultado;
             string novo = null;
+            // (v385: sem resultado do roteiro, quem fechou o mapa foi o jogo, e o jogo só fecha um mapa do Bigorna pelo herói caído)
             if (chave.Equals("END_ENCOUNTER", StringComparison.OrdinalIgnoreCase) || chave.Equals("END_OF_QUEST", StringComparison.OrdinalIgnoreCase))
-                novo = r == false ? Idioma.T("Derrota. Os heróis recuam, feridos, e o mapa se perde.", "Defeat. The heroes fall back, wounded, and the map is lost.") : Motor.Roteiro.PalavraDaVitoria();
+                novo = r == true ? Motor.Roteiro.PalavraDaVitoria() : Motor.Roteiro.PalavraDaDerrota;
             else if (chave.Equals("QUEST_WON", StringComparison.OrdinalIgnoreCase)) novo = Motor.Roteiro.PalavraDaVitoria();
             else if (chave.Equals("QUEST_LOST", StringComparison.OrdinalIgnoreCase)) novo = Idioma.T("Derrota. Os heróis recuam, feridos, e o mapa se perde.", "Defeat. The heroes fall back, wounded, and the map is lost.");
             if (novo == null) return;

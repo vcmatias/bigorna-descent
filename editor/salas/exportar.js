@@ -314,14 +314,17 @@ function montarDmapDe(p) {
           if (ok.length) extras.push({ id: 'ok-' + g.uid, name: 'Success: ' + rotulo(o), once: false, event: { id: 'choiceMade', params: { interactable: idx, option: 0 } }, conditions: [{ id: 'varEquals', params: { var: 'ultimoDesafio', value: 1 } }, qual], actions: ok });
           if (fail.length) extras.push({ id: 'fail-' + g.uid, name: 'Failure: ' + rotulo(o), once: false, event: { id: 'choiceMade', params: { interactable: idx, option: 1 } }, conditions: [{ id: 'varEquals', params: { var: 'ultimoDesafio', value: 0 } }, qual], actions: fail });
           break; }
-        case 'spawn': if (g.fonte === 'pool') { if ((g.cells || []).length) { const pool = poolDe(p, si).filter(id => monstro(id)).map(idExportado);
+        case 'spawn': {
+          // "when the group is defeated": the consequences of the whole group, whenever its last monster falls
+          const aoCairOGrupo = () => { const aoCair = acoesDe(s, si, o, 'grupo:' + g.uid, extras);
+            if (aoCair.length) extras.push({ id: 'group-defeated-' + g.uid, name: 'Group defeated: ' + rotulo(o), once: false, event: { id: 'groupDefeated', params: { group: g.uid } }, conditions: [], actions: aoCair }); };
+          if (g.fonte === 'pool') { if ((g.cells || []).length) { const pool = poolDe(p, si).filter(id => monstro(id)).map(idExportado);
             // the spaces of the trigger are one group of balanced spaces: the mod applies the game's rule to all of them at once
             g.cells.forEach(c => enemies.push({ enemy: POOL_ID, pos: [c[0], c[1]], group: g.uid, tier: 0, level: c[2] || 0, pool, intensity: intensidadeDoGatilho(g), ...(g.minimo > 1 ? { minFigures: Math.min(g.minimo, g.cells.length) } : {}) }));
             acoes.push({ id: 'spawnGroup', params: { group: g.uid } });
-            // "when the group is defeated": the consequences of the whole group, whenever its last monster falls
-            const aoCair = acoesDe(s, si, o, 'grupo:' + g.uid, extras);
-            if (aoCair.length) extras.push({ id: 'group-defeated-' + g.uid, name: 'Group defeated: ' + rotulo(o), once: false, event: { id: 'groupDefeated', params: { group: g.uid } }, conditions: [], actions: aoCair }); } }
-          else if ((g.inimigos || []).length) { g.inimigos.forEach(e => enemies.push(inimigoExportado(e, g.uid))); acoes.push({ id: 'spawnGroup', params: { group: g.uid } }); } break;
+            aoCairOGrupo(); } }
+          // (v386: chosen monsters too: the last wave of the last stand, with the villain, was never counted, and the map could not be won)
+          else if ((g.inimigos || []).length) { g.inimigos.forEach(e => enemies.push(inimigoExportado(e, g.uid))); acoes.push({ id: 'spawnGroup', params: { group: g.uid } }); aoCairOGrupo(); } break; }
         case 'remove_enemy': if (g.alvo === 'one') { const r = inimigoRef(g.inimigo); if (r) acoes.push({ id: 'removeEnemy', params: { enemy: idExportado(r.enemy), slot: slotDoInimigo(g.inimigo) } }); } else gruposDe(si, g).forEach(gr => acoes.push(gr ? { id: 'removeGroup', params: { group: gr } } : { id: 'removeAllEnemies', params: {} })); break;
         case 'enemy_condition': if (g.acao === 'desmirar') { acoes.push({ id: 'targetProtectedEnd', params: { name: g.nome || '' } }); break; }
           gruposDe(si, g).forEach(gr => { const pr = gr ? { group: gr } : {};
@@ -432,7 +435,9 @@ function montarDmapDe(p) {
   // map events (the generator's modes): at a round, or every N rounds from a round; what they do is written like the
   // triggers of an object (the pursuer coming in, its wounds closing)
   const inimigosDeEventos = [];
-  (p.eventos || []).forEach(ev => { const si = ev.sala || 0; const s = p.salas[si]; if (!s) return; const extras = [];
+  // (v386: questions and tests of an event answer to 40000 + its place, those of a counter to 30000 + its place: before, they had no
+  //  number, and their answers ran again at every answer of the same position given to anything else)
+  (p.eventos || []).forEach((ev, ke) => { const si = ev.sala || 0; const s = p.salas[si]; if (!s) return; const extras = []; indiceDe.set(ev, 40000 + ke);
     (ev.gatilhos || []).forEach(g => (g.inimigos || []).forEach(e => inimigosDeEventos.push({ s, si, e })));
     const acoes = acoesDe(s, si, ev, 'gatilhos', extras); if (!acoes.length) return;
     const quando = ev.cada ? { event: { id: 'everyNRounds', params: { n: ev.cada } }, conditions: [{ id: 'roundAtLeast', params: { round: ev.rodada || 1 } }] } : { event: { id: 'roundStart', params: { round: ev.rodada || 1 } }, conditions: [] };
@@ -456,8 +461,8 @@ function montarDmapDe(p) {
   };
   p.salas.forEach((s, si) => s.objetivos.forEach(o => { const c = converter(o, si, s); if (c) optional.push(c); }));
   // counters (Counts button): the map mission of each one, and its consequence when the count reaches the total
-  (p.contadores || []).forEach(c => {
-    if (!c.nome) return; const v = varDoContador(c.nome), meta = metaDoContador(c);
+  (p.contadores || []).forEach((c, kc) => {
+    if (!c.nome) return; indiceDe.set(c, 30000 + kc); const v = varDoContador(c.nome), meta = metaDoContador(c);
     if (c.missao) {
       const ob = { id: 'counter_at_least', params: { var: v, n: meta }, text: c.missao.texto || textoMissaoContador(c), mission: c.missao.uid, ...(c.missao.quando === 'first' ? { hidden: true } : {}) };
       missoesObj[c.missao.uid] = ob;

@@ -42,8 +42,19 @@ namespace Bigorna.Encontro
         {
             if (string.IsNullOrEmpty(id) || basee == null) return;
             if (!_monstros.TryGetValue(id, out var r)) _monstros[id] = r = new Registro { Id = id };
+            // (v386: a base pode ser outro monstro da Oficina (a figura com nome próprio, ou um clone de clone): a lógica do jogo é a do
+            //  monstro do jogo lá no começo da fila; a do monstro da Oficina só existe com ele em jogo, e sem ela o chefe com nome
+            //  ficava sem a derrota, o espólio e as reações do jogo)
+            for (int volta = 0; volta < 8 && _monstros.TryGetValue(basee.Id ?? "", out var pai) && pai != r && pai.Base != null; volta++) { r.Novas.UnionWith(pai.Novas); basee = pai.Base; }
             r.Base = basee;
             foreach (var a in ativacoesNovas ?? new string[0]) if (!string.IsNullOrEmpty(a)) r.Novas.Add(a);
+        }
+
+        /// <summary>v386: a figura com nome próprio joga como o monstro da Oficina de que ela saiu: a defesa e as táticas dele.</summary>
+        public static void Herdar(string id, string de)
+        {
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(de) || !_monstros.TryGetValue(id, out var r) || !_monstros.TryGetValue(de, out var pai) || pai == r) return;
+            r.ModoDefesa = pai.ModoDefesa; r.Efeitos = pai.Efeitos; r.Taticas = pai.Taticas;
         }
 
         public static void DefinirDefesa(string id, string modo, List<EfeitoDeDefesa> efeitos)

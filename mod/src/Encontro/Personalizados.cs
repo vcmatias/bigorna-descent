@@ -193,6 +193,14 @@ namespace Bigorna.Encontro
                 m.IsNamed = basee.IsNamed; m.MechanicalTraits = basee.MechanicalTraits; m.ThemeTraits = basee.ThemeTraits; m.StrengthsValue = basee.StrengthsValue;
                 m.WeaknessesAndResistances = basee.WeaknessesAndResistances; m.ImmuneTo = basee.ImmuneTo; m.Tiers = basee.Tiers;
                 m.Size = basee.Size; m.Activations = basee.Activations; m.ManualActivations = basee.ManualActivations;
+                // (v386: a figura com nome de um monstro da Oficina (os chefes nomeados de uma campanha): também o retrato, a arte, o
+                //  cartão em pé, os sons, a defesa e as táticas dele. Antes ela saía com a cara e o jogo do monstro de base)
+                if (_registrados.Contains(basee.Id))
+                {
+                    LogicaPropria.Herdar(id, basee.Id); m.IsVillain = basee.IsVillain; VozesProprias.Herdar(id, basee.Id); CartoesDeMonstro.Herdar(id, basee.Id);
+                    if (_retratos.TryGetValue(basee.Id, out var rt)) _retratos[id] = rt;
+                    if (_artes.TryGetValue(basee.Id, out var at)) { _artes[id] = at; if (_artesFonte.TryGetValue(basee.Id, out var af)) _artesFonte[id] = af; if (_artesAjuste.TryGetValue(basee.Id, out var aj)) _artesAjuste[id] = aj; }
+                }
             }
             m.DataAssetBundleName = basee.DataAssetBundleName; m.TextureTabAssetPath = basee.TextureTabAssetPath; m.TextureTabBossAssetPath = basee.TextureTabBossAssetPath;
             m.AnimatedPrefabAssetPath = basee.AnimatedPrefabAssetPath; m.AnimatedBossPrefabAssetPath = basee.AnimatedBossPrefabAssetPath; m.PlasticPrefabAssetPath = basee.PlasticPrefabAssetPath;
